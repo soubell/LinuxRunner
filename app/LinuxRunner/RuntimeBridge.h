@@ -9,19 +9,9 @@ void LRSetDatalessMaterialization(void);
 @end
 @interface LRRuntimeBridge : NSObject
 #if TARGET_OS_SIMULATOR
-+ (void)runExternalDisplayContract:(void (^)(NSDictionary *result))completion;
 + (NSDictionary *)networkABIContract;
 + (void)runDesktopFilesContract:(void (^)(NSDictionary *result))completion;
 #endif
-+ (UIViewController *)guiController;
-+ (UIViewController *)desktopController;
-+ (UIViewController * _Nullable)desktopControllerIfCreated;
-+ (NSDictionary<NSString *, id> *)desktopSessionSummary;
-+ (void)stopDesktopSession;
-/// Requested graphics mode, the guest's GPU_ROUTING decision and per-process GPU statistics of the latest GUI session.
-+ (NSDictionary<NSString *, id> *)graphicsSummary;
-+ (UIViewController *)desktopControllerWithConfiguration:(NSDictionary *)configuration;
-+ (UIViewController *)guiControllerWithConfiguration:(NSDictionary *)configuration;
 + (BOOL)autoStart;
 + (BOOL)canStartRuntime;
 + (int)startRuntime;
@@ -154,8 +144,6 @@ void LRSetDatalessMaterialization(void);
 + (void)desktopTrace:(NSString *)stage result:(NSString *)result detail:(NSString * _Nullable)detail;
 + (NSArray<NSString *> *)desktopTraceRecords;
 + (NSString *)desktopTraceSavedText;
-+ (void)exportDesktopReport:(void (^)(NSURL * _Nullable url))completion;
-+ (NSDictionary *)inputDiagnostics;
 + (void)logCategory:(NSString *)category event:(NSString *)event;
 + (NSArray<NSString *> *)logLines;
 + (NSURL * _Nullable)exportLogs:(NSError **)error;

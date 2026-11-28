@@ -10,7 +10,6 @@ enum SetupStep: String { case welcome, distribution, install, relaunch, account,
 
 struct SetupWizardView: View {
     @ObservedObject var manager: EnvironmentManager
-    var openDesktop: () -> Void
     @Environment(\.dismiss) private var dismiss
     @AppStorage("LinuxRunnerSetup.step") private var stepRaw = SetupStep.welcome.rawValue
     @AppStorage("LinuxRunnerSetup.distribution") private var distribution = "debian"
@@ -23,8 +22,6 @@ struct SetupWizardView: View {
     @State private var administrator = true
     @State private var working: String?
     @State private var problem: String?
-    @State private var desktopReady = false
-    @State private var extraDesktops: Set<String> = []
     private var step: SetupStep { SetupStep(rawValue: stepRaw) ?? .welcome }
 
     var body: some View {
@@ -42,7 +39,7 @@ struct SetupWizardView: View {
     private var title: String {
         switch step {
         case .welcome: return "Welcome"; case .distribution: return "Choose Linux"; case .install: return "Install Linux"
-        case .relaunch: return "Restart LinuxRunner"; case .account: return "Your Account"; case .desktop: return "Desktop"; case .done: return "Ready"
+        case .relaunch: return "Restart LinuxRunner"; case .account: return "Your Account"; case .desktop: return "Ready"; case .done: return "Ready"
         }
     }
 
@@ -50,7 +47,7 @@ struct SetupWizardView: View {
         switch step {
         case .welcome:
             Section { Text("LinuxRunner runs real ARM64 Linux programs on this iPhone with its own interpreter — no virtual machine.")
-                Text("Setup installs Linux, creates your account and prepares the graphical desktop. Everything can be changed later in Settings.").foregroundStyle(.secondary) }
+                Text("Setup installs Linux and creates your account. Everything can be changed later in Settings.").foregroundStyle(.secondary) }
             if !manager.environments.isEmpty { Section { Text("Configure an existing environment or install another distribution. Your files and accounts are preserved.").font(.footnote) } }
             Section { Button("Continue") { stepRaw = SetupStep.distribution.rawValue } }
         case .distribution:
@@ -72,11 +69,10 @@ struct SetupWizardView: View {
             Section { Text("Linux is installed and selected. Close LinuxRunner completely (swipe it away in the app switcher) and open it again — setup continues with your account.") }
             Section { Text("iOS allows one Linux runtime per app launch, so this restart is needed once.").font(.footnote).foregroundStyle(.secondary) }
         case .account: account
-        case .desktop: desktop
-        case .done:
+        case .desktop, .done:
             Section { Label("Linux is ready", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                 Text("Add applications any time from Packages › App Catalog.").font(.footnote).foregroundStyle(.secondary) }
-            Section { Button { stepRaw = SetupStep.welcome.rawValue; setupRoot = ""; dismiss(); openDesktop() } label: { Label("Open Desktop", systemImage: "desktopcomputer").font(.headline) }.disabled(!LRRuntimeBridge.isRunning()) }
+            Section { Button { stepRaw = SetupStep.welcome.rawValue; setupRoot = ""; dismiss() } label: { Label("Finish", systemImage: "checkmark").font(.headline) } }
         }
         if let working { Section { HStack(spacing: 12) { ProgressView(); Text(working) } } }
         if let problem { Section { Text(problem).foregroundStyle(.red) } }
@@ -133,30 +129,7 @@ struct SetupWizardView: View {
         }
     }
 
-    @ViewBuilder private var desktop: some View {
-        Section(footer: Text("Installs the display, window manager, panel, file manager and sound once (network needed). Existing settings are kept.")) {
-            HStack { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor); Text(LRRuntimeBridge.activeEnvironmentIsArch() ? "LinuxRunner Desktop (Openbox, LXQt panel, PCManFM-Qt)" : "LinuxRunner Desktop (Openbox, panel, file manager)") }
-            HStack { Image(systemName: "circle").foregroundStyle(.secondary); VStack(alignment: .leading) { Text("LXQt · Enlightenment · Wayfire · Hyprland"); Text("Optional · install below once the desktop components are ready, or later in Settings › Desktop Environment").font(.caption).foregroundStyle(.secondary) } }
-            HStack { Image(systemName: "circle").foregroundStyle(.secondary); VStack(alignment: .leading) { Text("KDE Plasma"); Text(LRRuntimeBridge.activeEnvironmentIsArch() ? "Unavailable: current Arch Plasma requires Wayland; use the X11 desktop above." : "Experimental · install later in Settings › Desktop Environment").font(.caption).foregroundStyle(.secondary) } }
-        }
-        Section {
-            if desktopReady { Label("Desktop components installed", systemImage: "checkmark") ; Button("Continue") { stepRaw = SetupStep.done.rawValue } }
-            else { Button("Install Desktop Components") { prepareDesktop() }.disabled(working != nil) }
-        }
-        if desktopReady {
-            Section(header: Text("Another Desktop (Optional)"), footer: Text("Each comes from the distribution's own packages (network needed; Enlightenment is a large download, about 450 MB on Debian). The one installed last opens with Open Desktop; switch any time in Settings › Desktop Environment.")) {
-                extraDesktopRow("LXQt", "lxqt", installed: LRRuntimeBridge.lxqtInstalled()) { LRRuntimeBridge.installLXQt($0, completion: $1) }
-                extraDesktopRow("Enlightenment", "enlightenment", installed: LRRuntimeBridge.enlightenmentInstalled()) { LRRuntimeBridge.installEnlightenment($0, completion: $1) }
-                if LRRuntimeBridge.activeEnvironmentIsDebian() || LRRuntimeBridge.activeEnvironmentIsArch() {
-                    extraDesktopRow("Wayfire", "wayfire", installed: LRRuntimeBridge.wayfireInstalled()) { LRRuntimeBridge.installWayfire($0, completion: $1) }
-                }
-                if LRRuntimeBridge.activeEnvironmentIsArch() {
-                    extraDesktopRow("Hyprland (experimental)", "hyprland", installed: LRRuntimeBridge.hyprlandInstalled()) { LRRuntimeBridge.installHyprland($0, completion: $1) }
-                }
-            }
-        }
-    }
-
+    
     private func row(_ title: String, _ value: String) -> some View { HStack { Text(title); Spacer(); Text(value).foregroundStyle(.secondary) } }
 
     private func resume() {
@@ -164,7 +137,7 @@ struct SetupWizardView: View {
     }
 
     private func configureExisting(_ environment: LinuxEnvironment) {
-        problem = nil; desktopReady = false
+        problem = nil
         setupRoot = environment.rootfsName
         distribution = environment.distributionID ?? "alpine"
         LRRuntimeBridge.setNextRootName(environment.rootfsName)
@@ -203,31 +176,9 @@ struct SetupWizardView: View {
     }
 
     private func useAccount(_ name: String) {
-        do { try LRRuntimeBridge.setDefaultLinuxUser(name); problem = nil; stepRaw = SetupStep.desktop.rawValue }
+        do { try LRRuntimeBridge.setDefaultLinuxUser(name); problem = nil; stepRaw = SetupStep.done.rawValue }
         catch { problem = error.localizedDescription }
     }
 
-    @ViewBuilder private func extraDesktopRow(_ title: String, _ tag: String, installed: Bool, install: @escaping (@escaping (String) -> Void, @escaping (Error?) -> Void) -> Void) -> some View {
-        if installed || extraDesktops.contains(tag) { Label(title + " installed", systemImage: "checkmark") }
-        else {
-            Button("Install " + title) {
-                problem = nil; working = "Starting"
-                install({ working = $0 }) { error in
-                    working = nil
-                    if let error { problem = error.localizedDescription; return }
-                    extraDesktops.insert(tag)
-                    // Same per-environment choice as Settings › Desktop Environment.
-                    UserDefaults.standard.set(tag, forKey: "LinuxRunnerDesktop.environment." + LRRuntimeBridge.activeRootName())
-                }
-            }.disabled(working != nil)
-        }
+    
     }
-
-    private func prepareDesktop() {
-        problem = nil; working = "Starting"
-        LRRuntimeBridge.prepareDesktopProfile({ working = $0 }) { error in
-            working = nil
-            if let error { problem = error.localizedDescription } else { desktopReady = true }
-        }
-    }
-}

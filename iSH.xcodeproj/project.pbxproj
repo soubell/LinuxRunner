@@ -349,12 +349,7 @@
 		1A1100000000000000000003 /* RuntimeBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 1A1200000000000000000003; };
 		1A1100000000000000000004 /* FileTransfer.c in Sources */ = {isa = PBXBuildFile; fileRef = 1A1200000000000000000004; };
 		1A1300000000000000000001 /* LinuxRunnerUITests.m in Sources */ = {isa = PBXBuildFile; fileRef = 1A1400000000000000000001; };
-		1F5100000000000000000048 /* MetalFramebufferView.m in Sources */ = {isa = PBXBuildFile; fileRef = 1F5200000000000000000048; };
-		1F51000000000000000000A1 /* AudioBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = 1F52000000000000000000A1; };
 		1F51000000000000000000A4 /* PasswordHash.c in Sources */ = {isa = PBXBuildFile; fileRef = 1F52000000000000000000A4; };
-		1B1100000000000000000001 /* GUIViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 1B1200000000000000000001; };
-		1B1100000000000000000002 /* RFBClient.m in Sources */ = {isa = PBXBuildFile; fileRef = 1B1200000000000000000002; };
-		1B1100000000000000000003 /* RFBProtocol.c in Sources */ = {isa = PBXBuildFile; fileRef = 1B1200000000000000000003; };
 		1B1100000000000000000004 /* GUISupport.bundle in Resources */ = {isa = PBXBuildFile; fileRef = 1B1200000000000000000004; };
 1C1100000000000000000001 /* Diagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C1200000000000000000001; };
 		1D1100000000000000000854 /* shader_compiler.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1D1200000000000000000854 /* shader_compiler.cpp */; };
@@ -902,14 +897,8 @@
 		1A1200000000000000000003 /* RuntimeBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = app/LinuxRunner/RuntimeBridge.m; sourceTree = SOURCE_ROOT; };
 		1A1200000000000000000004 /* FileTransfer.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = app/LinuxRunner/FileTransfer.c; sourceTree = SOURCE_ROOT; };
 		1A1400000000000000000001 /* LinuxRunnerUITests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = app/UITests/LinuxRunnerUITests.m; sourceTree = SOURCE_ROOT; };
-		1F5200000000000000000048 /* MetalFramebufferView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = app/LinuxRunner/MetalFramebufferView.m; sourceTree = SOURCE_ROOT; };
-		1F52000000000000000000A1 /* AudioBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = app/LinuxRunner/AudioBridge.m; sourceTree = SOURCE_ROOT; };
-		1F52000000000000000000A2 /* AudioBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = app/LinuxRunner/AudioBridge.h; sourceTree = SOURCE_ROOT; };
 		1F52000000000000000000A4 /* PasswordHash.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = app/LinuxRunner/PasswordHash.c; sourceTree = SOURCE_ROOT; };
 		1F52000000000000000000A5 /* PasswordHash.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = app/LinuxRunner/PasswordHash.h; sourceTree = SOURCE_ROOT; };
-		1B1200000000000000000001 /* GUIViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = app/LinuxRunner/GUIViewController.m; sourceTree = SOURCE_ROOT; };
-		1B1200000000000000000002 /* RFBClient.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = app/LinuxRunner/RFBClient.m; sourceTree = SOURCE_ROOT; };
-		1B1200000000000000000003 /* RFBProtocol.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = app/LinuxRunner/RFBProtocol.c; sourceTree = SOURCE_ROOT; };
 		1B1200000000000000000004 /* GUISupport.bundle */ = {isa = PBXFileReference; lastKnownFileType = wrapper.cfbundle; path = app/LinuxRunner/GUISupport.bundle; sourceTree = SOURCE_ROOT; };
 1C1200000000000000000001 /* Diagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = app/LinuxRunner/Diagnostics.swift; sourceTree = SOURCE_ROOT; };
 		1D1200000000000000000854 /* shader_compiler.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = graphics/shader_compiler.cpp; sourceTree = SOURCE_ROOT; };
@@ -1195,15 +1184,9 @@
 			children = (
 				1A1400000000000000000001,
 				1A1200000000000000000004 /* FileTransfer.c */,
-				1F5200000000000000000048 /* MetalFramebufferView.m */,
-				1F52000000000000000000A1 /* AudioBridge.m */,
-				1F52000000000000000000A2 /* AudioBridge.h */,
 				1F52000000000000000000A4 /* PasswordHash.c */,
 				1F52000000000000000000A5 /* PasswordHash.h */,
 				1F5400000000000000000048 /* LinuxRunnerLaunch.storyboard */,
-				1B1200000000000000000001 /* GUIViewController.m */,
-				1B1200000000000000000002 /* RFBClient.m */,
-				1B1200000000000000000003 /* RFBProtocol.c */,
 				1B1200000000000000000004 /* GUISupport.bundle */,
 				1A1200000000000000000003 /* RuntimeBridge.m */,
 				1D1200000000000000000854 /* shader_compiler.cpp */,
@@ -2582,12 +2565,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1D1100000000000000000854 /* shader_compiler.cpp in Sources */,
-				1F5100000000000000000048 /* MetalFramebufferView.m in Sources */,
-				1F51000000000000000000A1 /* AudioBridge.m in Sources */,
 				1F51000000000000000000A4 /* PasswordHash.c in Sources */,
-				1B1100000000000000000001 /* GUIViewController.m in Sources */,
-				1B1100000000000000000002 /* RFBClient.m in Sources */,
-				1B1100000000000000000003 /* RFBProtocol.c in Sources */,
 				1A1100000000000000000004 /* FileTransfer.c in Sources */,
 				1A1100000000000000000003 /* RuntimeBridge.m in Sources */,
 				1A1100000000000000000002 /* ManagerView.swift in Sources */,

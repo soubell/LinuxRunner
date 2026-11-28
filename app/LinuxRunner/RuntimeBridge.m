@@ -6,7 +6,6 @@
 #import "DiagnosticLogTail.h"
 #import "DebianBootstrap.h"
 #import "BootLog.h"
-#import "GUIViewController.h"
 #import "LinuxRunner-Swift.h"
 #import "UserPreferences.h"
 #include <pthread.h>
@@ -18,6 +17,7 @@
 #include "asbestos/guest-arm64/jit.h"
 #endif
 #include <os/log.h>
+#include <CommonCrypto/CommonDigest.h>
 #include <errno.h>
 #include <stdio.h>
 #include <time.h>
@@ -249,6 +249,51 @@ static bool LRTransferCancelled(void *context){return [((__bridge LRTransferCont
 static void LRTransferProgress(void *context,uint64_t bytes,uint64_t total){[(__bridge LRTransferControl *)context recordBytes:bytes total:total];}
 static struct lr_transfer_control LRTransferCallbacks(LRTransferControl *control){return (struct lr_transfer_control){LRTransferCancelled,LRTransferProgress,(__bridge void *)control};}
 
+// Terminal-only: support deployment moved from the removed desktop viewer.
+// (Deploys GUISupport.bundle scripts used by account/package tools.)
+// The support schema version is independent of the native app build number.
+static NSString * const LRGUIFolder=@".linuxrunner/gui";
+static NSError *GUIError(NSString *message){return [NSError errorWithDomain:@"dev.linuxrunner.gui" code:1 userInfo:@{NSLocalizedDescriptionKey:message}];}
+static NSString *SupportSHA256(NSData *data){
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];CC_SHA256(data.bytes,(CC_LONG)data.length,digest);
+    NSMutableString *hex=[NSMutableString new];for(unsigned i=0;i<sizeof digest;i++)[hex appendFormat:@"%02x",digest[i]];return hex;
+}
+static NSURL *PrepareSupport(NSError **error){
+    NSFileManager *fm=NSFileManager.defaultManager;
+    NSURL *folder=[LRRuntimeBridge exchangeURL:LRRuntimeBridge.activeRootName];
+    for(NSString *component in [LRGUIFolder componentsSeparatedByString:@"/"]){
+        folder=[folder URLByAppendingPathComponent:component isDirectory:YES];
+        NSNumber *symlink=nil;[folder getResourceValue:&symlink forKey:NSURLIsSymbolicLinkKey error:nil];
+        if(symlink.boolValue){if(error)*error=GUIError(@"Managed support directory is a symbolic link.");return nil;}
+        if(![fm createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:@{NSFilePosixPermissions:@0700} error:error])return nil;
+    }
+    NSURL *bundle=[NSBundle.mainBundle URLForResource:@"GUISupport" withExtension:@"bundle"];
+    NSData *manifestData=[NSData dataWithContentsOfURL:[bundle URLByAppendingPathComponent:@"support-manifest.json"] options:0 error:error];
+    if(!manifestData)return nil;
+    NSDictionary *manifest=[NSJSONSerialization JSONObjectWithData:manifestData options:0 error:error];
+    if(![manifest isKindOfClass:NSDictionary.class]||![manifest[@"schema"] isEqual:@1]||![manifest[@"resources"] isKindOfClass:NSArray.class]){if(error)*error=GUIError(@"Invalid bundled GUI support manifest.");return nil;}
+    [LRRuntimeBridge logCategory:@"SUPPORT_DEPLOY" event:[NSString stringWithFormat:@"version=%@ destination=/home/mobile/Downloads/%@",manifest[@"version"],LRGUIFolder]];
+    NSMutableArray *resources=[manifest[@"resources"] mutableCopy];
+    [resources addObject:@{@"name":@"support.sha256",@"mode":@"0644"}];
+    [resources addObject:@{@"name":@"support-manifest.json",@"mode":@"0644"}];
+    for(NSDictionary *resource in resources){
+        NSString *name=resource[@"name"];
+        if(![name isKindOfClass:NSString.class]||!name.length||![name isEqual:name.lastPathComponent]||[name hasPrefix:@"."]){if(error)*error=GUIError(@"Invalid support-resource name.");return nil;}
+        NSData *source=[NSData dataWithContentsOfURL:[bundle URLByAppendingPathComponent:name] options:0 error:error];
+        if(!source)return nil;
+        if(resource[@"sha256"]&&![SupportSHA256(source) isEqual:resource[@"sha256"]]){if(error)*error=GUIError([NSString stringWithFormat:@"Bundled support checksum mismatch: %@",name]);return nil;}
+        NSURL *destination=[folder URLByAppendingPathComponent:name];NSNumber *symlink=nil;
+        [destination getResourceValue:&symlink forKey:NSURLIsSymbolicLinkKey error:nil];
+        BOOL same=!symlink.boolValue&&[[NSData dataWithContentsOfURL:destination] isEqual:source];
+        if(!same&&![source writeToURL:destination options:NSDataWritingAtomic error:error])return nil;
+        NSNumber *permissions=[resource[@"mode"] isEqual:@"0755"]?@0755:@0644;
+        if(![fm setAttributes:@{NSFilePosixPermissions:permissions} ofItemAtPath:destination.path error:error])return nil;
+        [LRRuntimeBridge logCategory:@"SUPPORT_DEPLOY" event:[NSString stringWithFormat:@"%@=%@",name,same?@"unchanged":@"installed"]];
+    }
+    [LRRuntimeBridge logCategory:@"SUPPORT_DEPLOY" event:@"result=PASS"];
+    return folder;
+}
+
 @implementation LRRuntimeBridge
 #if TARGET_OS_SIMULATOR
 + (NSDictionary *)networkABIContract {
@@ -277,34 +322,6 @@ static struct lr_transfer_control LRTransferCallbacks(LRTransferControl *control
     return result;
 }
 #endif
-#if TARGET_OS_SIMULATOR
-+ (void)runExternalDisplayContract:(void (^)(NSDictionary *))completion{[LRGUIViewController runExternalDisplayContract:completion];}
-#endif
-
-static UINavigationController *desktopNavigation;
-static NSString *desktopRoot;
-+ (UIViewController *)desktopController {
-    NSString *root=self.activeRootName;
-    BOOL reuse=desktopNavigation&&[desktopRoot isEqual:root];
-    if(!reuse){desktopRoot=[root copy];desktopNavigation=[[UINavigationController alloc] initWithRootViewController:[[LRGUIViewController alloc] initDesktop]];}
-    if(!(reuse&&desktopNavigation.presentingViewController))[self desktopTrace:@"02 view" result:@"info" detail:[NSString stringWithFormat:@"desktop controller %@ root=%@",reuse?@"reused":@"created",root]];
-    return desktopNavigation;
-}
-+ (UIViewController *)desktopControllerIfCreated { return [desktopRoot isEqual:self.activeRootName] ? desktopNavigation : nil; }
-+ (NSDictionary *)desktopSessionSummary {
-    if(!desktopNavigation||![desktopRoot isEqual:self.activeRootName])return @{@"state":@"Stopped",@"alive":@NO,@"connected":@NO};
-    return [(LRGUIViewController *)desktopNavigation.viewControllers.firstObject desktopSessionSummary];
-}
-+ (NSDictionary *)graphicsSummary { return [LRGUIViewController latestGraphicsSummary]; }
-+ (void)stopDesktopSession {
-    if([desktopRoot isEqual:self.activeRootName])[(LRGUIViewController *)desktopNavigation.viewControllers.firstObject stopDesktopSession];
-}
-+ (UIViewController *)desktopControllerWithConfiguration:(NSDictionary *)configuration {
-    UINavigationController *nav=(id)[self desktopController];
-    [(LRGUIViewController *)nav.topViewController launchDesktopApplication:configuration];return nav;
-}
-+ (UIViewController *)guiController { return [[UINavigationController alloc] initWithRootViewController:[LRGUIViewController new]]; }
-+ (UIViewController *)guiControllerWithConfiguration:(NSDictionary *)configuration {return [[UINavigationController alloc] initWithRootViewController:[[LRGUIViewController alloc] initWithLaunchConfiguration:configuration]];}
 + (BOOL)autoStart {
     id configured = [NSUserDefaults.standardUserDefaults objectForKey:@"LinuxRunnerRuntimeAutoStart"];
     return configured ? [configured boolValue] : ![[NSBundle.mainBundle objectForInfoDictionaryKey:@"LinuxRunnerDiagnostic"] boolValue];
@@ -982,7 +999,7 @@ void LRSetDatalessMaterialization(void) {
         [iosLines addObject:[NSString stringWithFormat:@"Mount: %@ link=%@ resolves-to-folder=%@", folder[@"mountPoint"], n > 0 ? @"present" : [NSString stringWithFormat:@"missing (errno %d)", errno], same ? @"yes" : @"NO"]];
     }
     NSString *ios = [iosLines componentsJoinedByString:@"\n"];
-    NSError *error = nil; NSURL *support = [LRGUIViewController prepareSupport:&error];
+    NSError *error = nil; NSURL *support = PrepareSupport(&error);
     if (!support || !self.isRunning) { completion([ios stringByAppendingString:@"\nLinux: runtime not running"]); return; }
     NSString *token = [[NSUUID.UUID.UUIDString substringToIndex:8] lowercaseString];
     NSString *resultName = [NSString stringWithFormat:@"share-check-%@.txt", name];
@@ -1313,7 +1330,7 @@ static NSString *LRInstallFailureMessage(NSString *category, NSString *detail) {
 }
 + (void)runSupportInstall:(NSArray<NSString *> *)arguments title:(NSString *)title progress:(void (^)(NSString *))progress completion:(void (^)(NSError * _Nullable))completion {
     if (LRActiveInstall) { completion(lrError(EBUSY, [NSString stringWithFormat:@"“%@” is already running. Wait for it to finish, then try again.", LRActiveInstall])); return; }
-    NSError *error = nil; NSURL *support = [LRGUIViewController prepareSupport:&error];
+    NSError *error = nil; NSURL *support = PrepareSupport(&error);
     if (!support) { completion(error); return; }
     for (NSString *name in @[@"install-result", @"apt-status"]) [NSFileManager.defaultManager removeItemAtURL:[support URLByAppendingPathComponent:name] error:nil];
     NSURL *logURL = [support URLByAppendingPathComponent:@"desktop-profile.sh.log"], *resultURL = [support URLByAppendingPathComponent:@"install-result"], *statusURL = [support URLByAppendingPathComponent:@"apt-status"];
@@ -1439,7 +1456,7 @@ static NSCountedSet<NSString *> *LRAwakeSet;
     [vc startNewSession];
     return vc;
 }
-+ (NSURL *)prepareApplicationSupport:(NSError **)error { return [LRGUIViewController prepareSupport:error]; }
++ (NSURL *)prepareApplicationSupport:(NSError **)error { return PrepareSupport(error); }
 + (void)resetGraphicalSessions {
     NSURL *base=[[self exchangeURL:self.activeRootName] URLByAppendingPathComponent:@".linuxrunner/gui"];
     for(NSURL *url in [NSFileManager.defaultManager contentsOfDirectoryAtURL:base includingPropertiesForKeys:@[NSURLIsDirectoryKey,NSURLIsSymbolicLinkKey] options:0 error:nil]) {
@@ -1509,13 +1526,6 @@ static void LRDesktopTraceAppend(NSString *line) {
 + (NSArray<NSString *> *)desktopTraceRecords { @synchronized(self) { return desktopTraceRecords.copy ?: @[]; } }
 + (NSString *)desktopTraceSavedText {
     return [NSString stringWithContentsOfURL:LRDesktopTraceFile() encoding:NSUTF8StringEncoding error:nil] ?: @"";
-}
-+ (NSDictionary *)inputDiagnostics { return [LRGUIViewController latestInputDiagnostics]; }
-+ (void)exportDesktopReport:(void (^)(NSURL * _Nullable))completion {
-    [LRGUIViewController buildDesktopReport:^(NSString *text) {
-        NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"LinuxRunner-OpenDesktop-%@.txt", self.desktopTraceAttempt]]];
-        completion([text writeToURL:url atomically:YES encoding:NSUTF8StringEncoding error:nil] ? url : nil);
-    }];
 }
 + (void)logCategory:(NSString *)category event:(NSString *)event {
     // Callers pass fixed messages or numeric diagnostics, never argv, output,

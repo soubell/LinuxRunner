@@ -36,12 +36,11 @@
             symlink(source.fileSystemRepresentation,[logs URLByAppendingPathComponent:@"xvfb.log"].fileSystemRepresentation);
             NSArray *records=[self desktopDiagnosticEntries];NSString *description=records.description;
             result[@"diagnostic_privacy"]=@([description containsString:@"fatal test"]&&![description containsString:@"NEVER_EXPORT_THIS"]&&![description containsString:@"private ordinary document text"]&&![description containsString:@"UNAUTHORIZED_SYMLINK"]);
-            @autoreleasepool {LRGUIViewController *viewer=[[LRGUIViewController alloc]initDesktop];[viewer loadViewIfNeeded];UIViewController *settings=[LinuxRunnerShell makeDesktopSettingsWithController:viewer],*logScreen=[LinuxRunnerShell makeDesktopLogsController];[settings loadViewIfNeeded];[logScreen loadViewIfNeeded];result[@"settings_and_logs_load"]=@(settings.view!=nil&&logScreen.view!=nil);}
             [NSFileManager.defaultManager removeItemAtURL:source error:nil];
             [self setDefaultLinuxUser:@"lrpreserve" error:nil];
             result[@"existing_home_shared_preserved"]=@([[[NSString alloc]initWithData:LRReadGuestFile(@"/home/lrpreserve/Shared/keep.txt",64) encoding:NSUTF8StringEncoding] isEqual:@"keep-existing"]);
             [self setDefaultLinuxUser:@"lrshare" error:nil];
-            BOOL pass=YES;for(NSString *key in @[@"standard_user_selected",@"native_import",@"collision_preserved",@"symlink_refused",@"standard_user_edit_and_export",@"guest_generated_export",@"directory_archive",@"diagnostic_privacy",@"settings_and_logs_load",@"export_cleanup_preserves_shared_source",@"existing_home_shared_preserved"])pass&=[result[key] boolValue];
+            BOOL pass=YES;for(NSString *key in @[@"standard_user_selected",@"native_import",@"collision_preserved",@"symlink_refused",@"standard_user_edit_and_export",@"guest_generated_export",@"directory_archive",@"diagnostic_privacy",@"export_cleanup_preserves_shared_source",@"existing_home_shared_preserved"])pass&=[result[key] boolValue];
             result[@"status"]=pass?@"PASS":@"FAIL";if(exportError)result[@"export_error"]=exportError.localizedDescription;completion(result);
         });
     });
