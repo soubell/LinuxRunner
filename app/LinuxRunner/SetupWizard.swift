@@ -1,9 +1,9 @@
 import SwiftUI
 
 // Guided setup: Welcome → Distribution → Install Linux → (restart into it) →
-// Account → Desktop → Finish → Open Desktop. Uses the verified installers, the
-// native account setup (password hashed in the app; tools installed if absent)
-// and the same desktop-profile repair as Open Desktop. It opens by itself only
+// Account → Finish. Uses the verified installers and the native account
+// setup (password hashed in the app; tools installed if absent). It opens
+// by itself only
 // when no Linux environment exists; existing environments, homes and accounts
 // are never modified, and an existing account can be used as it is.
 enum SetupStep: String { case welcome, distribution, install, relaunch, account, desktop, done }

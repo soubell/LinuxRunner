@@ -1227,7 +1227,7 @@ static void LRWaitForProcess(TerminalViewController *process, NSTimeInterval tim
         BOOL ok = !error && self.accountToolsPresent && (!administrator || self.canGrantAdministrator);
         [self logCategory:@"ACCOUNT" event:[NSString stringWithFormat:@"account tools install ok=%d error=%@", ok, error.localizedDescription ?: @"none"]];
         if (ok) then();
-        else failure(error ?: lrError(EIO, @"The account tools were reported installed but are missing. Export the Open Desktop Report and try again."));
+        else failure(error ?: lrError(EIO, @"The account tools were reported installed but are missing. Export the full diagnostic bundle and try again."));
     }];
 }
 + (void)setLinuxPassword:(NSString *)name password:(NSString *)password progress:(void (^)(NSString *))progress completion:(void (^)(NSError *))completion {
@@ -1312,12 +1312,12 @@ static NSString *LRInstallFailureMessage(NSString *category, NSString *detail) {
         @"INSUFFICIENT_STORAGE": @"There is not enough free storage on this iPhone. Free some space and try again.",
         @"PACKAGE_NOT_FOUND": @"The package servers did not offer a required package. Try again later.",
         @"REPOSITORY_METADATA_ERROR": @"The package lists could not be verified or downloaded. Try again later.",
-        @"DEPENDENCY_CONFLICT": @"The packages have conflicting dependencies. Export the Open Desktop Report and send it.",
+        @"DEPENDENCY_CONFLICT": @"The packages have conflicting dependencies. Export the full diagnostic bundle and send it.",
         @"PACKAGE_DATABASE_RECOVERY_REQUIRED": @"Linux package setup needs attention. Review the retained package log and Repair Center before retrying.",
         @"PACKAGE_MANAGER_STUCK": @"Linux first-start setup stopped making progress. Restart LinuxRunner and try again.",
         @"FILESYSTEM_ERROR": @"Linux could not write its files. Restart LinuxRunner and try again.",
         @"PLASMA_X11_UNAVAILABLE": @"These Arch repositories do not provide the Plasma X11 session required by LinuxRunner. Choose LinuxRunner Desktop. Wayland is not supported.",
-        @"ACCOUNT_TOOL_BROKEN": @"The account tools were installed but do not run. Export the Open Desktop Report and send it.",
+        @"ACCOUNT_TOOL_BROKEN": @"The account tools were installed but do not run. Export the full diagnostic bundle and send it.",
     };
     NSString *base = advice[category] ?: @"The installation failed.";
     return detail.length ? [NSString stringWithFormat:@"%@\n\nDetail: %@", base, detail] : base;
@@ -1387,8 +1387,8 @@ static NSString *LRInstallFailureMessage(NSString *category, NSString *detail) {
                 return;
             }
             NSString *message = category ? LRInstallFailureMessage(category, failureDetail) :
-                result.length ? [NSString stringWithFormat:@"The installation failed at “%@”. Export the Open Desktop Report and try again.", stage ?: @"start"] :
-                endedAt ? @"The installer stopped before finishing. Try again; if it repeats, export the Open Desktop Report." :
+                result.length ? [NSString stringWithFormat:@"The installation failed at “%@”. Export the full diagnostic bundle and try again.", stage ?: @"start"] :
+                endedAt ? @"The installer stopped before finishing. Try again; if it repeats, export the full diagnostic bundle." :
                 @"The installation did not finish within an hour. Restart LinuxRunner and try again.";
             NSArray *lines = [log componentsSeparatedByString:@"\n"];
             NSString *tail = [[lines subarrayWithRange:NSMakeRange(lines.count > 25 ? lines.count - 25 : 0, MIN((NSUInteger)25, lines.count))] componentsJoinedByString:@"\n"];
