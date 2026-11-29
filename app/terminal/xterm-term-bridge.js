@@ -123,6 +123,11 @@
         cursorBlink: styleState.blinkCursor,
         cursorStyle: cursorStyleForXterm(styleState.cursorShape),
         allowTransparency: true,
+        // OSC 8 hyperlinks open through the native openLink handler (Safari),
+        // not window.open, which goes nowhere inside the app's web view.
+        linkHandler: {
+            activate(event, uri) { native.openLink(uri); },
+        },
         scrollback: 10000,
         convertEol: false,
         disableStdin: true,  // iOS handles text input natively
@@ -135,7 +140,32 @@
     const fitAddon = new FitAddon();
     term.loadAddon(new CanvasAddon());
     term.loadAddon(fitAddon);
-    term.loadAddon(new WebLinksAddon());
+    // Plain http(s) text links also open through the native handler.
+    term.loadAddon(new WebLinksAddon((event, uri) => native.openLink(uri)));
+
+    // OSC 52: guest programs (tmux, vim, a plain printf) can put text on the
+    // iOS clipboard. Writes go to the native pasteboard through the
+    // setClipboard handler. Read requests (Pd = "?") are answered with an
+    // empty string: the guest must not read the pasteboard back without a
+    // user gesture, so the read side of OSC 52 stays closed.
+    term.parser.registerOscHandler(52, (data) => {
+        const separator = data.indexOf(';');
+        if (separator < 0)
+            return true;
+        const payload = data.slice(separator + 1);
+        if (payload === '?') {
+            term.input('\x1b]52;c;\x07', false);
+            return true;
+        }
+        try {
+            const binary = atob(payload.replace(/\s+/g, ''));
+            const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+            native.setClipboard(new TextDecoder().decode(bytes));
+        } catch (error) {
+            native.log(`terminal OSC 52 decode failed: ${error}`);
+        }
+        return true;
+    });
 
     term.onData((data) => {
         native.sendInput(data);

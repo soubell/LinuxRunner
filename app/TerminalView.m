@@ -176,7 +176,7 @@ struct rowcol {
     }
 }
 
-static NSString *const HANDLERS[] = {@"syncFocus", @"focus", @"newScrollHeight", @"newScrollTop", @"openLink", @"selectionChanged", @"selectionEndpoints"};
+static NSString *const HANDLERS[] = {@"syncFocus", @"focus", @"newScrollHeight", @"newScrollTop", @"openLink", @"setClipboard", @"selectionChanged", @"selectionEndpoints"};
 
 - (void)setTerminal:(Terminal *)terminal {
     if (_terminal) {
@@ -396,6 +396,11 @@ static NSString *const HANDLERS[] = {@"syncFocus", @"focus", @"newScrollHeight",
     } else if ([message.name isEqualToString:@"openLink"]) {
         if ([message.body isKindOfClass:NSString.class])
             [UIApplication openURL:message.body];
+    } else if ([message.name isEqualToString:@"setClipboard"]) {
+        // OSC 52 from the guest: the page decoded the base64 payload; the
+        // string (possibly empty, which clears) becomes the pasteboard.
+        if ([message.body isKindOfClass:NSString.class])
+            UIPasteboard.generalPasteboard.string = message.body;
     } else if ([message.name isEqualToString:@"selectionChanged"]) {
         if ([message.body isKindOfClass:NSString.class])
             self.selectedText = message.body;
