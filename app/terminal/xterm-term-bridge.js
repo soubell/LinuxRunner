@@ -126,7 +126,7 @@
         // OSC 8 hyperlinks open through the native openLink handler (Safari),
         // not window.open, which goes nowhere inside the app's web view.
         linkHandler: {
-            activate(event, uri) { native.openLink(uri); },
+            activate(event, uri) { openLinkOnce(uri); },
         },
         scrollback: 10000,
         convertEol: false,
@@ -141,7 +141,7 @@
     term.loadAddon(new CanvasAddon());
     term.loadAddon(fitAddon);
     // Plain http(s) text links also open through the native handler.
-    term.loadAddon(new WebLinksAddon((event, uri) => native.openLink(uri)));
+    term.loadAddon(new WebLinksAddon((event, uri) => openLinkOnce(uri)));
 
     // OSC 52: guest programs (tmux, vim, a plain printf) can put text on the
     // iOS clipboard. Writes go to the native pasteboard through the
@@ -165,6 +165,81 @@
             native.log(`terminal OSC 52 decode failed: ${error}`);
         }
         return true;
+    });
+
+    // Link activation goes through here so the tap handler below and
+    // xterm's own hover/click path cannot open the same link twice.
+    let lastOpenedLink = {uri: null, at: 0};
+    function openLinkOnce(uri) {
+        const now = Date.now();
+        if (lastOpenedLink.uri === uri && now - lastOpenedLink.at < 500)
+            return;
+        lastOpenedLink = {uri, at: now};
+        native.openLink(uri);
+    }
+
+    // xterm activates links from hover state: its linkifier learns the link
+    // under the pointer from mousemove and only then arms mousedown/mouseup.
+    // A touch tap produces no hover, so taps never open links. Resolve taps
+    // here instead, mirroring what the link providers compute.
+    function linkUriAt(col, row) {
+        // OSC 8: the URI sits in the cell's extended attributes. xterm has
+        // no public accessor, so read the pinned vendored core's internals;
+        // any shape mismatch just falls through to the text scan.
+        try {
+            const core = term._core;
+            const line = core?._bufferService?.buffer?.lines?.get(row);
+            const urlId = line?._extendedAttrs?.[col]?.urlId;
+            const uri = urlId != null ? core?._oscLinkService?.getLinkData(urlId)?.uri : null;
+            if (uri && /^https?:/i.test(uri))
+                return uri;
+        } catch (error) { /* internals differ: fall through */ }
+        // Plain text URLs: scan the wrapped line group containing the tap,
+        // the same window the WebLinksAddon provider uses.
+        const buffer = term.buffer.active;
+        let first = row;
+        while (first > 0 && buffer.getLine(first)?.isWrapped)
+            first--;
+        let last = row;
+        while (buffer.getLine(last + 1)?.isWrapped)
+            last++;
+        // Joined string plus, for every cell, the string index it starts at.
+        let joined = '';
+        const cellIndex = new Map();
+        const nullCell = buffer.getNullCell();
+        for (let r = first; r <= last; r++) {
+            const line = buffer.getLine(r);
+            if (!line)
+                continue;
+            for (let c = 0; c < line.length; c++) {
+                line.getCell(c, nullCell);
+                if (!nullCell.getWidth())
+                    continue;
+                cellIndex.set(r * 100000 + c, joined.length);
+                joined += nullCell.getChars() || ' ';
+            }
+        }
+        const tapped = cellIndex.get(row * 100000 + col);
+        if (tapped === undefined)
+            return null;
+        const urlPattern = /(https?|HTTPS?):[/]{2}[^\s"'!*(){}|\\\^<>`]*[^\s"':,.!?{}|\\\^~[\]`()<>]/g;
+        let match;
+        while ((match = urlPattern.exec(joined)) !== null) {
+            if (tapped >= match.index && tapped < match.index + match[0].length)
+                return match[0];
+        }
+        return null;
+    }
+
+    terminalElement.addEventListener('click', (event) => {
+        if (term.hasSelection())
+            return;
+        const cell = selectionCell(event.clientX, event.clientY);
+        if (!cell)
+            return;
+        const uri = linkUriAt(cell.col, cell.row);
+        if (uri)
+            openLinkOnce(uri);
     });
 
     term.onData((data) => {

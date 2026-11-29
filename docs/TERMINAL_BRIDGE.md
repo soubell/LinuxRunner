@@ -68,7 +68,12 @@ Registered by `TerminalView.m`:
 - **Links.** OSC 8 hyperlinks and plain http(s) text links (WebLinksAddon)
   activate through `openLink`, which opens the URL with
   `UIApplication` (Safari). `window.open` is not used; it goes nowhere in
-  the app's web view.
+  the app's web view. Taps are resolved by the bridge itself
+  (`linkUriAt` in the xterm bridge): xterm's linkifier activates from
+  hover state, which a touch tap never produces, so the bridge maps the
+  tapped cell to a link — OSC 8 via the cell's extended attributes,
+  plain URLs by scanning the wrapped line group — and calls `openLink`.
+  All paths share a short dedupe window so a link opens once.
 
 Both features are wired in the xterm bridge. The Ghostty Web bridge does
 not expose `setClipboard`/`openLink` yet.
